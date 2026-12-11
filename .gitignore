@@ -1,0 +1,65 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+build/
+.expo/
+web-build/
+
+# Environment
+.env
+.env.local
+*.pem
+
+# Local PostgreSQL binaries and data (dev only)
+.local/
+
+# Uploads written by the local storage fallback
+backend/uploads/
+
+# Logs and OS
+*.log
+.DS_Store
+Thumbs.db
+
+# TypeScript
+*.tsbuildinfo
+
+# Prisma
+backend/prisma/*.db
+# Environment files (secrets — never commit)
+.env
+.env.local
+.env.*.local
+backend/.env
+mobile/.env
+
+# Dependencies
+node_modules/
+backend/node_modules/
+mobile/node_modules/
+
+# Build output
+backend/dist/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Uploads (local file storage, don't commit actual files)
+backend/uploads/
+
+# Local Postgres data (if running local DB from earlier setup)
+.local/
+
+# IDE
+.vscode/
+.idea/
