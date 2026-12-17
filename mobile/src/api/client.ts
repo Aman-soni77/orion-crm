@@ -46,7 +46,7 @@ export interface Product {
   coating: string;
   coreType: string;
   layDirection: string | null;
-  breakingLoadKn: number;
+  breakingLoadKn: number | null;
   tensileStrengthMpa: number | null;
   weightPerMeterKg: number | null;
   finish: string | null;
@@ -54,6 +54,15 @@ export interface Product {
   description: string;
   unit: string;
   minOrderQty: number | null;
+  constructionCode?: string | null;
+  specNote?: string | null;
+  diameterMinMm?: number | null;
+  diameterMaxMm?: number | null;
+  specColumns?: { key: string; label: string; unit: string | null; role: string; grade?: string; core?: string }[];
+  specRows?: { diameterMm: number; values: Record<string, number> }[];
+  features?: { title: string; body: string | null }[];
+  applications?: { title: string; body: string | null }[];
+  categories?: { id: string; name: string; slug: string }[];
   images: { id: string; url: string; altText: string | null; isPrimary: boolean }[];
   datasheets: { id: string; title: string; fileUrl: string }[];
 }

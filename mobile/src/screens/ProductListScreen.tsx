@@ -1,145 +1,92 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { api, Product, ProductFilters } from "../api/client";
-import { Chip, Muted, Screen } from "../components/ui";
-import { colors, spacing } from "../theme";
+import { api } from "../api/client";
+import { Muted, Screen } from "../components/ui";
 import { CatalogueStackParamList } from "../navigation/types";
+import { colors, spacing } from "../theme";
+
+type Category = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  constructionCount: number;
+};
 
 type Props = NativeStackScreenProps<CatalogueStackParamList, "ProductList">;
 
 export function ProductListScreen({ navigation }: Props) {
-  const [query, setQuery] = useState("");
-  const [segment, setSegment] = useState<string | undefined>();
-  const [construction, setConstruction] = useState<string | undefined>();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [filters, setFilters] = useState<ProductFilters | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
-      if (segment) params.set("segment", segment);
-      if (construction) params.set("construction", construction);
-      const suffix = params.toString() ? `?${params.toString()}` : "";
-      const [list, filterOptions] = await Promise.all([
-        api<{ data: Product[] }>(`/api/products${suffix}`),
-        filters ? Promise.resolve(filters) : api<ProductFilters>("/api/products/filters"),
-      ]);
-      setProducts(list.data);
-      setFilters(filterOptions);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load products");
-    } finally {
-      setLoading(false);
-    }
-  }, [query, segment, construction, filters]);
-
   useEffect(() => {
-    const handle = setTimeout(() => {
-      void load();
-    }, 250);
-    return () => clearTimeout(handle);
-  }, [load]);
+    api<Category[]>("/api/products/categories")
+      .then((rows) => setCategories(rows.filter((row) => row.constructionCount > 0)))
+      .catch((err: Error) => setError(err.message));
+  }, []);
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Text style={styles.kicker}>Orion catalogue</Text>
-        <Text style={styles.heading}>Wire ropes</Text>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search by name, SKU, construction, or grade"
-          placeholderTextColor={colors.muted}
-          style={styles.search}
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All segments" selected={!segment} onPress={() => setSegment(undefined)} />
-          {(filters?.segments ?? []).map((item) => (
-            <Chip key={item} label={item} selected={segment === item} onPress={() => setSegment(item)} />
-          ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All constructions" selected={!construction} onPress={() => setConstruction(undefined)} />
-          {(filters?.constructions ?? []).map((item) => (
-            <Chip key={item} label={item} selected={construction === item} onPress={() => setConstruction(item)} />
-          ))}
-        </ScrollView>
-      </View>
-
-      {loading ? (
-        <ActivityIndicator style={{ marginTop: 32 }} color={colors.navy} />
-      ) : error ? (
-        <View style={styles.state}>
-          <Text style={styles.error}>{error}</Text>
-          <Pressable onPress={() => void load()}>
-            <Text style={styles.retry}>Try again</Text>
-          </Pressable>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Categories</Text>
         </View>
-      ) : (
-        <FlatList
-          data={products}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={<Muted>No products match these filters.</Muted>}
-          renderItem={({ item }) => (
+        <View style={styles.card}>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {!error && categories.length === 0 ? (
+            <View style={styles.loading}>
+              <ActivityIndicator color={colors.copper} />
+            </View>
+          ) : null}
+          {categories.map((category, index) => (
             <Pressable
-              style={styles.card}
-              accessibilityRole="button"
-              accessibilityLabel={item.name}
-              onPress={() => navigation.navigate("ProductDetail", { productId: item.id, productName: item.name })}
+              key={category.id}
+              style={[styles.row, index < categories.length - 1 && styles.rowBorder]}
+              onPress={() =>
+                navigation.navigate("ConstructionList", {
+                  categorySlug: category.slug,
+                  categoryName: category.name,
+                })
+              }
             >
-              {item.images[0] ? <Image source={{ uri: item.images[0].url }} style={styles.image} /> : <View style={styles.image} />}
-              <View style={styles.cardBody}>
-                <Text style={styles.name}>{item.name}</Text>
-                <Muted>
-                  {item.sku} · {item.diameterMm} mm · {item.construction}
-                </Muted>
-                <Text style={styles.meta}>
-                  {item.segment} · {item.coating} · Grade {item.grade}
-                </Text>
+              <View style={styles.rowText}>
+                <Text style={styles.name}>{category.name}</Text>
+                {category.description ? <Muted>{category.description}</Muted> : null}
               </View>
+              <Text style={styles.chevron}>›</Text>
             </Pressable>
-          )}
-        />
-      )}
+          ))}
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
-  kicker: { color: colors.copper, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", fontSize: 12 },
-  heading: { fontSize: 28, fontWeight: "700", color: colors.ink },
-  search: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: colors.ink,
+  content: { padding: spacing.md, paddingBottom: 32 },
+  header: {
+    backgroundColor: colors.copper,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 18,
   },
-  chips: { gap: 8, paddingVertical: 2 },
-  list: { padding: spacing.md, gap: 12 },
+  headerTitle: { color: "#fff", fontSize: 28, fontWeight: "800" },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 14,
-    overflow: "hidden",
+    borderBottomLeftRadius: 22,
+    borderBottomRightRadius: 22,
     borderWidth: 1,
+    borderTopWidth: 0,
     borderColor: colors.line,
-    marginBottom: 12,
+    overflow: "hidden",
   },
-  image: { width: "100%", height: 140, backgroundColor: "#E4E9EC" },
-  cardBody: { padding: spacing.md, gap: 4 },
-  name: { fontSize: 16, fontWeight: "700", color: colors.ink },
-  meta: { fontSize: 13, color: colors.steel },
-  state: { padding: spacing.lg, gap: 8 },
-  error: { color: colors.danger },
-  retry: { color: colors.navy, fontWeight: "700" },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.lg, paddingVertical: 16, gap: 12 },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  rowText: { flex: 1, gap: 4 },
+  name: { color: colors.ink, fontSize: 17, fontWeight: "700" },
+  chevron: { color: colors.steel, fontSize: 28, fontWeight: "400" },
+  loading: { padding: spacing.lg },
+  error: { color: colors.danger, padding: spacing.md },
 });

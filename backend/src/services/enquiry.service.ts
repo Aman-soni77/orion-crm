@@ -1,6 +1,7 @@
 import { EnquirySource, EnquiryStatus, Prisma, Role } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { AppError } from "../utils/AppError";
+import { breakingForceKey, coresFromColumns, gradesFromColumns, type SpecColumn } from "../lib/specColumns";
 import { notifyRoles, notifyUsers, safeNotify } from "./notification.service";
 
 function enquiryNumber(): string {
@@ -54,7 +55,73 @@ export interface EnquiryCreateInput {
   guestEmail?: string;
   guestPhone?: string;
   guestCompany?: string;
-  products: { productId: string; quantity?: number; unit?: string; notes?: string }[];
+  products: {
+    productId: string;
+    quantity?: number;
+    unit?: string;
+    notes?: string;
+    diameterMm?: number;
+    grade?: string;
+    coreType?: string;
+    pieces?: number;
+    application?: string;
+    delivery?: string;
+  }[];
+}
+
+function asColumns(value: Prisma.JsonValue | null): SpecColumn[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const record = item as Record<string, Prisma.JsonValue>;
+    if (typeof record.key !== "string" || typeof record.label !== "string") return [];
+    const role = record.role === "diameter" || record.role === "mass" || record.role === "breakingForce" ? record.role : "mass";
+    return [{
+      key: record.key,
+      label: record.label,
+      unit: typeof record.unit === "string" ? record.unit : null,
+      role,
+      grade: typeof record.grade === "string" ? record.grade : undefined,
+      core: typeof record.core === "string" ? record.core : undefined,
+    }];
+  });
+}
+
+async function specificationNotes(item: EnquiryCreateInput["products"][number]): Promise<string> {
+  const product = await prisma.product.findUnique({
+    where: { id: item.productId },
+    include: { specRows: { orderBy: { sortOrder: "asc" } } },
+  });
+  if (!product || product.specRows.length === 0) return item.notes?.trim() ?? "";
+
+  const columns = asColumns(product.specColumns);
+  const grades = gradesFromColumns(columns);
+  const cores = coresFromColumns(columns);
+  if (item.diameterMm == null) throw new AppError(400, "Select a rope diameter");
+  const row = product.specRows.find((candidate) => Number(candidate.diameterMm) === item.diameterMm);
+  if (!row) throw new AppError(400, "That diameter is not published for this construction");
+  if (grades.length && !item.grade) throw new AppError(400, "Select a tensile grade");
+  if (cores.length && !item.coreType) throw new AppError(400, "Select a core type");
+  if (item.grade) {
+    const key = breakingForceKey(columns, item.grade, cores.length ? item.coreType : null);
+    const values = row.values as Record<string, unknown>;
+    if (!key || typeof values[key] !== "number") {
+      throw new AppError(400, "That grade and core combination is not published for this diameter");
+    }
+  }
+  if (item.quantity == null || item.quantity <= 0) throw new AppError(400, "Enter the length in metres");
+
+  const lines = [
+    `Diameter: ${item.diameterMm} mm`,
+    item.grade ? `Grade: ${item.grade}` : null,
+    item.coreType ? `Core: ${item.coreType}` : null,
+    `Length: ${item.quantity} m`,
+    item.pieces ? `Quantity: ${item.pieces}` : null,
+    item.application ? `Application: ${item.application}` : null,
+    item.delivery ? `Delivery: ${item.delivery}` : null,
+    item.notes?.trim() ? item.notes.trim() : null,
+  ];
+  return lines.filter(Boolean).join("\n");
 }
 
 export async function createEnquiry(
@@ -98,6 +165,20 @@ export async function createEnquiry(
     // Field staff can attach guest contact details when the buyer is not yet a customer record.
   }
 
+  const lineItems = await Promise.all(
+    input.products.map(async (item) => ({
+      productId: item.productId,
+      quantity: item.quantity,
+      unit: item.unit ?? (item.diameterMm == null ? undefined : "metre"),
+      notes: await specificationNotes(item),
+    })),
+  );
+  const specificationText = lineItems.map((item) => item.notes).filter(Boolean).join("\n\n");
+  const message = [input.message.trim(), specificationText].filter(Boolean).join("\n\n");
+  if (message.trim().length < 5) {
+    throw new AppError(400, "Describe the requirement");
+  }
+
   const enquiry = await prisma.enquiry.create({
     data: {
       enquiryNumber: enquiryNumber(),
@@ -109,15 +190,8 @@ export async function createEnquiry(
       guestCompany: isCustomer ? null : input.guestCompany?.trim() || null,
       source: input.source ?? (staffField ? EnquirySource.FIELD : EnquirySource.APP),
       status: EnquiryStatus.NEW,
-      message: input.message.trim(),
-      products: {
-        create: input.products.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-          unit: item.unit,
-          notes: item.notes,
-        })),
-      },
+      message,
+      products: { create: lineItems },
     },
     include: enquiryInclude,
   });

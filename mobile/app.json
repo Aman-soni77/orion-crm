@@ -29,7 +29,14 @@
         {
           "locationWhenInUsePermission": "Orion uses your location to record sales visit check-in and check-out."
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#101C2B"
+        }
+      ],
+      "expo-video"
     ]
   }
 }

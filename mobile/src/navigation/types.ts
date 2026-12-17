@@ -1,5 +1,8 @@
+import { NavigatorScreenParams } from "@react-navigation/native";
+
 export type CatalogueStackParamList = {
   ProductList: undefined;
+  ConstructionList: { categorySlug: string; categoryName: string };
   ProductDetail: { productId: string; productName?: string };
   EnquiryForm: { productId: string; productName: string };
 };
@@ -18,9 +21,11 @@ export type AuthStackParamList = {
 };
 
 export type MainTabParamList = {
-  Catalogue: undefined;
-  Work: undefined;
+  Home: undefined;
+  Products: NavigatorScreenParams<CatalogueStackParamList> | undefined;
+  Enquiries: undefined;
   Account: undefined;
+  Work: undefined;
 };
 
 export type RootStackParamList = {

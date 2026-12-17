@@ -14,7 +14,9 @@
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "db:setup": "powershell -ExecutionPolicy Bypass -File ./scripts/setup-local-db.ps1"
+    "db:setup": "powershell -ExecutionPolicy Bypass -File ./scripts/setup-local-db.ps1",
+    "catalogue:import": "tsx src/scripts/import-catalogue.ts",
+    "catalogue:dry-run": "tsx src/scripts/import-catalogue.ts --dry-run"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

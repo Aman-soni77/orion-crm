@@ -1,14 +1,17 @@
 export const colors = {
-  ink: "#1C2B33",
-  steel: "#3E5561",
-  muted: "#6B7C85",
-  line: "#D7DEE2",
-  paper: "#F6F4EF",
+  ink: "#252A31",
+  steel: "#64748B",
+  muted: "#64748B",
+  line: "#E2E8F0",
+  paper: "#F8FAFC",
   card: "#FFFFFF",
-  navy: "#1F3A4D",
-  copper: "#B56A3C",
-  danger: "#9B3A2F",
-  success: "#2F6B4F",
+  /** Primary graphite. Kept as `navy` so existing screens pick up the new theme. */
+  navy: "#252A31",
+  /** Accent orange. Kept as `copper` so existing screens pick up the new theme. */
+  copper: "#F97316",
+  danger: "#DC2626",
+  success: "#16A34A",
+  warning: "#F59E0B",
 };
 
 export const spacing = {
@@ -17,4 +20,10 @@ export const spacing = {
   md: 16,
   lg: 24,
   xl: 32,
+};
+
+export const radius = {
+  sm: 10,
+  md: 14,
+  lg: 18,
 };

@@ -14,6 +14,7 @@ const listQuerySchema = z.object({
   coreType: z.string().optional(),
   minDiameter: z.coerce.number().optional(),
   maxDiameter: z.coerce.number().optional(),
+  specOnly: z.enum(["true", "false"]).optional(),
   status: z.nativeEnum(ProductStatus).optional(),
   page: z.coerce.number().int().positive().optional(),
   pageSize: z.coerce.number().int().positive().optional(),
@@ -76,13 +77,24 @@ function param(req: Request, name: string): string {
   return Array.isArray(value) ? value[0] : value;
 }
 
-export async function listPublic(req: Request, res: Response) {
+function mediaBase(req: Request): string {
+  return `${req.protocol}://${req.get("host")}`;
+}
+
+function catalogueQuery(req: Request) {
   const query = listQuerySchema.parse(req.query);
-  res.json(await productService.listProducts(query, "public"));
+  return { ...query, specOnly: query.specOnly === "true" };
+}
+
+export async function listPublic(req: Request, res: Response) {
+  const result = await productService.listProducts(catalogueQuery(req), "public");
+  const base = mediaBase(req);
+  res.json({ ...result, data: result.data.map((product) => productService.rewriteMediaUrls(product, base)) });
 }
 
 export async function getPublic(req: Request, res: Response) {
-  res.json(await productService.getProduct(param(req, "id"), "public"));
+  const product = await productService.getProduct(param(req, "id"), "public");
+  res.json(productService.rewriteMediaUrls(product, mediaBase(req)));
 }
 
 export async function filters(_req: Request, res: Response) {
@@ -94,8 +106,7 @@ export async function categories(_req: Request, res: Response) {
 }
 
 export async function listAdmin(req: Request, res: Response) {
-  const query = listQuerySchema.parse(req.query);
-  res.json(await productService.listProducts(query, "admin"));
+  res.json(await productService.listProducts(catalogueQuery(req), "admin"));
 }
 
 export async function getAdmin(req: Request, res: Response) {

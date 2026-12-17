@@ -42,7 +42,8 @@ export function WorkHubScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Sales workspace</Text>
+        <Text style={styles.kicker}>Sales</Text>
+        <Text style={styles.title}>Hello, {user.firstName}</Text>
         <Muted>{user.role.replaceAll("_", " ")}</Muted>
         <Button label="Notifications" variant="secondary" onPress={() => navigation.navigate("Notifications")} />
         {user.role === "SUPER_ADMIN" ||
@@ -139,6 +140,7 @@ export function WorkHubScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.sm, paddingBottom: 40 },
+  kicker: { color: colors.copper, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase", fontSize: 12 },
   title: { fontSize: 28, fontWeight: "700", color: colors.ink },
   card: {
     backgroundColor: colors.card,
