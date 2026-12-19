@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { api, Product } from "../api/client";
 import { Muted, Screen } from "../components/ui";
+import { CatalogueImage } from "../components/CatalogueImage";
 import { CatalogueStackParamList } from "../navigation/types";
 import { colors, spacing } from "../theme";
 
@@ -59,14 +60,13 @@ export function ConstructionListScreen({ route, navigation }: Props) {
         {loading ? <ActivityIndicator color={colors.copper} /> : null}
         <View style={styles.grid}>
           {products.map((product) => {
-            const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
             return (
               <Pressable
                 key={product.id}
                 style={[styles.card, { width: cardWidth }]}
                 onPress={() => navigation.navigate("ProductDetail", { productId: product.id, productName: product.name })}
               >
-                {image ? <Image source={{ uri: image.url }} style={styles.image} /> : <View style={styles.image} />}
+                <CatalogueImage images={product.images} style={styles.image} />
                 <Text style={styles.name}>{product.name}</Text>
                 <Text style={styles.code}>{product.constructionCode || product.construction}</Text>
                 <Text style={styles.range}>{rangeLabel(product)}</Text>

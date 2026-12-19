@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { api, Product } from "../api/client";
+import { CatalogueImage } from "../components/CatalogueImage";
 import { Button, Muted, Screen } from "../components/ui";
 import { CatalogueStackParamList } from "../navigation/types";
 import { colors, spacing } from "../theme";
@@ -55,12 +56,10 @@ export function ProductDetailScreen({ route, navigation }: Props) {
     );
   }
 
-  const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
-
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
-        {image ? <Image source={{ uri: image.url }} style={styles.image} /> : null}
+        <CatalogueImage images={product.images} style={styles.image} />
         <Text style={styles.name}>{product.name}</Text>
         <Muted>{product.constructionCode || product.construction}</Muted>
         <View style={styles.tabs}>
