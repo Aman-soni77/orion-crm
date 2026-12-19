@@ -1,7 +1,7 @@
-import React, { useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text } from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { api } from "../api/client";
+import { api, Product } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Button, Field, Muted, Screen } from "../components/ui";
 import { colors, spacing } from "../theme";
@@ -9,18 +9,69 @@ import { CatalogueStackParamList } from "../navigation/types";
 
 type Props = NativeStackScreenProps<CatalogueStackParamList, "EnquiryForm">;
 
+function Choice({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  if (!options.length) return null;
+  return (
+    <View style={styles.choice}>
+      <Text style={styles.choiceLabel}>{label}</Text>
+      <View style={styles.choiceRow}>
+        {options.map((option) => (
+          <Pressable key={option} onPress={() => onChange(option)} style={[styles.pill, value === option && styles.pillOn]}>
+            <Text style={[styles.pillText, value === option && styles.pillTextOn]}>{option}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function EnquiryFormScreen({ route, navigation }: Props) {
   const { user } = useAuth();
   const isCustomer = user?.role === "CUSTOMER_DEALER";
+  const [product, setProduct] = useState<Product | null>(null);
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [guestCompany, setGuestCompany] = useState("");
-  const [quantity, setQuantity] = useState("");
+  const [diameter, setDiameter] = useState("");
+  const [grade, setGrade] = useState("");
+  const [core, setCore] = useState("");
+  const [length, setLength] = useState("");
+  const [pieces, setPieces] = useState("");
+  const [application, setApplication] = useState("");
+  const [delivery, setDelivery] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<Product>(`/api/products/${route.params.productId}`).then(setProduct).catch(() => undefined);
+  }, [route.params.productId]);
+
+  const diameters = useMemo(
+    () => (product?.specRows ?? []).map((row) => String(row.diameterMm)),
+    [product],
+  );
+  const grades = useMemo(
+    () => [...new Set((product?.specColumns ?? []).flatMap((column) => (column.grade ? [column.grade] : [])))],
+    [product],
+  );
+  const cores = useMemo(
+    () => [...new Set((product?.specColumns ?? []).flatMap((column) => (column.core ? [column.core] : [])))],
+    [product],
+  );
+  const applications = product?.applications?.map((item) => item.title) ?? [];
 
   async function submit() {
     setError(null);
@@ -37,8 +88,14 @@ export function EnquiryFormScreen({ route, navigation }: Props) {
           products: [
             {
               productId: route.params.productId,
-              quantity: quantity ? Number(quantity) : undefined,
+              diameterMm: diameter ? Number(diameter) : undefined,
+              grade: grade || undefined,
+              coreType: core || undefined,
+              quantity: length ? Number(length) : undefined,
               unit: "metre",
+              pieces: pieces ? Number(pieces) : undefined,
+              application: application || undefined,
+              delivery: delivery || undefined,
             },
           ],
         }),
@@ -56,8 +113,8 @@ export function EnquiryFormScreen({ route, navigation }: Props) {
       <Screen style={styles.content}>
         <Text style={styles.title}>Enquiry received</Text>
         <Text style={styles.reference}>{reference}</Text>
-        <Muted>Our sales team will follow up with specifications and a quotation.</Muted>
-        <Button label="Back to catalogue" onPress={() => navigation.popToTop()} />
+        <Muted>The sales team will price this requirement. There is no public price and no checkout.</Muted>
+        <Button label="Back to categories" onPress={() => navigation.popToTop()} />
       </Screen>
     );
   }
@@ -77,21 +134,21 @@ export function EnquiryFormScreen({ route, navigation }: Props) {
         ) : (
           <Muted>This enquiry will be filed against your company account.</Muted>
         )}
-        <Field label="Quantity in metres" value={quantity} onChangeText={setQuantity} keyboardType="numeric" />
-        <Field
-          label="Requirement notes"
-          value={message}
-          onChangeText={setMessage}
-          multiline
-          style={{ minHeight: 110, textAlignVertical: "top" }}
-        />
+        <Choice label="Diameter (mm)" options={diameters} value={diameter} onChange={setDiameter} />
+        <Choice label="Tensile grade" options={grades} value={grade} onChange={setGrade} />
+        <Choice label="Core type" options={cores} value={core} onChange={setCore} />
+        <Choice label="Application" options={applications} value={application} onChange={setApplication} />
+        <Field label="Length in metres" value={length} onChangeText={setLength} keyboardType="decimal-pad" />
+        <Field label="Quantity" value={pieces} onChangeText={setPieces} keyboardType="number-pad" />
+        <Field label="Delivery requirements" value={delivery} onChangeText={setDelivery} />
+        <Field label="Notes" value={message} onChangeText={setMessage} multiline style={{ minHeight: 90, textAlignVertical: "top" }} />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Button label="Submit enquiry" onPress={() => void submit()} loading={submitting} />
         {!user ? (
           <Button
-            label="Sign in to link this enquiry to your account"
+            label="Continue without an account"
             variant="ghost"
-            onPress={() => Alert.alert("Guest enquiry", "You can submit without an account. Sign in from the Account tab to link future enquiries.")}
+            onPress={() => Alert.alert("Guest enquiry", "A name and phone number are enough. Sign in from Account only if you want the enquiry linked to a company.")}
           />
         ) : null}
       </ScrollView>
@@ -100,8 +157,15 @@ export function EnquiryFormScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.md, gap: spacing.sm, paddingBottom: 40 },
-  title: { fontSize: 24, fontWeight: "700", color: colors.ink },
-  reference: { fontSize: 18, fontWeight: "700", color: colors.navy },
+  content: { padding: spacing.md, gap: spacing.sm, paddingBottom: 48 },
+  title: { fontSize: 26, fontWeight: "800", color: colors.ink },
+  reference: { fontSize: 18, fontWeight: "700", color: colors.copper },
   error: { color: colors.danger },
+  choice: { gap: 8 },
+  choiceLabel: { color: colors.steel, fontWeight: "700" },
+  choiceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  pill: { borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 12, paddingVertical: 8 },
+  pillOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  pillText: { color: colors.ink, fontWeight: "700" },
+  pillTextOn: { color: "#fff" },
 });

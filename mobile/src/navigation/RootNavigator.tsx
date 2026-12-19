@@ -3,7 +3,11 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Text } from "react-native";
+import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
 import { ProductListScreen } from "../screens/ProductListScreen";
+import { HomeScreen } from "../screens/HomeScreen";
+import { ConstructionListScreen } from "../screens/ConstructionListScreen";
 import { ProductDetailScreen } from "../screens/ProductDetailScreen";
 import { EnquiryFormScreen } from "../screens/EnquiryFormScreen";
 import { AccountScreen } from "../screens/AccountScreen";
@@ -43,6 +47,7 @@ import { DashboardScreen } from "../screens/analytics/DashboardScreen";
 import { NotificationScreen } from "../screens/analytics/NotificationScreen";
 import { ReportsScreen } from "../screens/analytics/ReportsScreen";
 import { useAuth } from "../auth/AuthContext";
+import { Button, Muted, Screen } from "../components/ui";
 import { colors } from "../theme";
 import {
   AccountStackParamList,
@@ -54,6 +59,7 @@ import {
 } from "./types";
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
+const EnquiriesStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const CatalogueStack = createNativeStackNavigator<CatalogueStackParamList>();
 const AccountStack = createNativeStackNavigator<AccountStackParamList>();
@@ -70,7 +76,12 @@ const stackScreenOptions = {
 function CatalogueNavigator() {
   return (
     <CatalogueStack.Navigator screenOptions={stackScreenOptions}>
-      <CatalogueStack.Screen name="ProductList" component={ProductListScreen} options={{ title: "Catalogue" }} />
+      <CatalogueStack.Screen name="ProductList" component={ProductListScreen} options={{ headerShown: false }} />
+      <CatalogueStack.Screen
+        name="ConstructionList"
+        component={ConstructionListScreen}
+        options={({ route }) => ({ title: route.params.categoryName })}
+      />
       <CatalogueStack.Screen
         name="ProductDetail"
         component={ProductDetailScreen}
@@ -97,6 +108,28 @@ function AccountNavigator() {
   );
 }
 
+function GuestEnquiries() {
+  const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
+  return (
+    <Screen style={{ padding: 24, gap: 12 }}>
+      <Text style={{ fontSize: 28, fontWeight: "800", color: colors.ink }}>Enquiries</Text>
+      <Muted>Sign in to review enquiries already on your account, or choose a construction to request a quotation.</Muted>
+      <Button label="Choose a product" onPress={() => navigation.navigate("Products", { screen: "ProductList" })} />
+      <Button label="Sign in" variant="secondary" onPress={() => navigation.getParent()?.navigate("Auth")} />
+    </Screen>
+  );
+}
+
+function EnquiriesNavigator() {
+  const { user } = useAuth();
+  if (!user) return <GuestEnquiries />;
+  return (
+    <EnquiriesStack.Navigator screenOptions={stackScreenOptions}>
+      <EnquiriesStack.Screen name="EnquiryInbox" component={EnquiryInboxScreen} options={{ title: "Enquiries" }} />
+    </EnquiriesStack.Navigator>
+  );
+}
+
 function MainTabs() {
   const { user } = useAuth();
   const showWork = Boolean(user && user.role !== "CUSTOMER_DEALER");
@@ -105,15 +138,28 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.navy,
+        tabBarActiveTintColor: colors.copper,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.card },
+        tabBarStyle: {
+          backgroundColor: colors.card,
+          borderTopColor: colors.line,
+          borderTopWidth: 1,
+          paddingTop: 4,
+          height: 62,
+        },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
       }}
     >
+      <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: "Home", tabBarIcon: () => <Text>⌂</Text> }} />
       <Tab.Screen
-        name="Catalogue"
+        name="Products"
         component={CatalogueNavigator}
-        options={{ tabBarLabel: "Catalogue", tabBarIcon: () => <Text>☰</Text> }}
+        options={{ tabBarLabel: "Products", tabBarIcon: () => <Text>▦</Text> }}
+      />
+      <Tab.Screen
+        name="Enquiries"
+        component={EnquiriesNavigator}
+        options={{ tabBarLabel: "Enquiries", tabBarIcon: () => <Text>✉</Text> }}
       />
       {showWork ? (
         <Tab.Screen

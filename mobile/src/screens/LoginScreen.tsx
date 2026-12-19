@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuth } from "../auth/AuthContext";
 import { Button, Field, Muted, Screen } from "../components/ui";
@@ -30,8 +30,9 @@ export function LoginScreen({ navigation }: Props) {
 
   return (
     <Screen style={styles.content}>
-      <Text style={styles.title}>Sign in</Text>
-      <Muted>Customers, dealers, and the sales team use the same sign-in.</Muted>
+      <Text style={styles.kicker}>Orion Ropes</Text>
+      <Text style={styles.title}>Welcome back</Text>
+      <Muted>Sign in with your company account. Guests can browse the catalogue without an account.</Muted>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -39,16 +40,14 @@ export function LoginScreen({ navigation }: Props) {
       <Pressable onPress={() => navigation.navigate("Register")}>
         <Text style={styles.link}>Create a customer account</Text>
       </Pressable>
-      <View>
-        <Muted>Guests can browse the catalogue and send enquiries without signing in.</Muted>
-      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.sm, justifyContent: "center" },
+  kicker: { color: colors.copper, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase", fontSize: 12 },
   title: { fontSize: 28, fontWeight: "700", color: colors.ink },
   error: { color: colors.danger },
-  link: { color: colors.navy, fontWeight: "700", marginTop: 4 },
+  link: { color: colors.copper, fontWeight: "700", marginTop: 4 },
 });

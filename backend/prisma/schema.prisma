@@ -295,6 +295,7 @@ model ProductCategory {
   parent      ProductCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
   children    ProductCategory[] @relation("CategoryHierarchy")
   products    Product[]
+  productLinks ProductCategoryLink[]
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
@@ -316,7 +317,8 @@ model Product {
   coating            String
   coreType           String
   layDirection       String?
-  breakingLoadKn     Decimal       @db.Decimal(10, 2)
+  /// Null when the construction publishes a full specification table instead of one breaking load.
+  breakingLoadKn     Decimal?      @db.Decimal(10, 2)
   tensileStrengthMpa Int?
   weightPerMeterKg   Decimal?      @db.Decimal(8, 3)
   finish             String?
@@ -331,6 +333,14 @@ model Product {
   currency           String        @default("INR")
   minOrderQty        Decimal?      @db.Decimal(12, 2)
   isPubliclyListed   Boolean       @default(true)
+  /// Website construction slug. Set only for imported catalogue constructions.
+  sourceSlug         String?       @unique
+  sourceUrl          String?
+  constructionCode   String?
+  specNote           String?
+  specColumns        Json?
+  diameterMinMm      Decimal?      @db.Decimal(8, 2)
+  diameterMaxMm      Decimal?      @db.Decimal(8, 2)
   createdById        String?
   createdBy          User?         @relation("ProductCreator", fields: [createdById], references: [id])
   createdAt          DateTime      @default(now())
@@ -338,6 +348,9 @@ model Product {
 
   images       ProductImage[]
   datasheets   ProductDatasheet[]
+  categoryLinks ProductCategoryLink[]
+  specRows     ProductSpecRow[]
+  highlights   ProductHighlight[]
   enquiryLinks EnquiryProduct[]
   quotationLines QuotationLineItem[]
   orderLines   OrderLineItem[]
@@ -380,6 +393,44 @@ model ProductDatasheet {
 
   @@index([productId])
   @@map("product_datasheets")
+}
+
+model ProductCategoryLink {
+  id         String          @id @default(cuid())
+  productId  String
+  categoryId String
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, categoryId])
+  @@index([categoryId])
+  @@map("product_category_links")
+}
+
+model ProductSpecRow {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  diameterMm Decimal  @db.Decimal(8, 2)
+  sortOrder  Int      @default(0)
+  values     Json
+
+  @@unique([productId, diameterMm])
+  @@index([productId])
+  @@map("product_spec_rows")
+}
+
+model ProductHighlight {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  kind      String
+  title     String
+  body      String?
+  sortOrder Int     @default(0)
+
+  @@index([productId, kind])
+  @@map("product_highlights")
 }
 
 model Customer {

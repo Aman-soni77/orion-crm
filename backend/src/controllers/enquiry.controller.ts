@@ -5,7 +5,7 @@ import * as enquiryService from "../services/enquiry.service";
 import { AppError } from "../utils/AppError";
 
 const createSchema = z.object({
-  message: z.string().min(5),
+  message: z.string().optional().default(""),
   source: z.nativeEnum(EnquirySource).optional(),
   guestName: z.string().optional(),
   guestEmail: z.string().email().optional().or(z.literal("")),
@@ -18,6 +18,12 @@ const createSchema = z.object({
         quantity: z.number().positive().optional(),
         unit: z.string().optional(),
         notes: z.string().optional(),
+        diameterMm: z.number().positive().optional(),
+        grade: z.string().optional(),
+        coreType: z.string().optional(),
+        pieces: z.number().int().positive().optional(),
+        application: z.string().optional(),
+        delivery: z.string().optional(),
       }),
     )
     .min(1),

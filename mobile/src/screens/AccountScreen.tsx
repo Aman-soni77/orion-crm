@@ -13,6 +13,7 @@ export function AccountScreen() {
 
   return (
     <Screen style={styles.content}>
+      <Text style={styles.kicker}>Orion Ropes</Text>
       <Text style={styles.title}>Account</Text>
       {loading ? <Muted>Checking session…</Muted> : null}
       {user ? (
@@ -43,6 +44,7 @@ export function AccountScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md },
+  kicker: { color: colors.copper, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase", fontSize: 12 },
   title: { fontSize: 28, fontWeight: "700", color: colors.ink },
   card: {
     backgroundColor: colors.card,

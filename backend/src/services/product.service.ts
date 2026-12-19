@@ -5,8 +5,11 @@ import { storeFile } from "../lib/storage";
 
 const publicProductInclude = {
   category: { select: { id: true, name: true, slug: true } },
+  categoryLinks: { include: { category: { select: { id: true, name: true, slug: true } } } },
   images: { orderBy: { sortOrder: "asc" as const } },
   datasheets: true,
+  specRows: { orderBy: { sortOrder: "asc" as const } },
+  highlights: { orderBy: { sortOrder: "asc" as const } },
 } satisfies Prisma.ProductInclude;
 
 type ProductRecord = Prisma.ProductGetPayload<{ include: typeof publicProductInclude }>;
@@ -26,7 +29,26 @@ export function toCatalogueProduct(product: ProductRecord) {
     coating: product.coating,
     coreType: product.coreType,
     layDirection: product.layDirection,
-    breakingLoadKn: Number(product.breakingLoadKn),
+    breakingLoadKn: product.breakingLoadKn == null ? null : Number(product.breakingLoadKn),
+    constructionCode: product.constructionCode,
+    sourceUrl: product.sourceUrl,
+    specNote: product.specNote,
+    specColumns: product.specColumns,
+    diameterMinMm: product.diameterMinMm == null ? null : Number(product.diameterMinMm),
+    diameterMaxMm: product.diameterMaxMm == null ? null : Number(product.diameterMaxMm),
+    categories: (product.categoryLinks.length
+      ? product.categoryLinks.map((link) => link.category)
+      : [product.category]),
+    specRows: product.specRows.map((row) => ({
+      diameterMm: Number(row.diameterMm),
+      values: row.values,
+    })),
+    features: product.highlights
+      .filter((item) => item.kind === "feature")
+      .map((item) => ({ title: item.title, body: item.body })),
+    applications: product.highlights
+      .filter((item) => item.kind === "application")
+      .map((item) => ({ title: item.title, body: item.body })),
     tensileStrengthMpa: product.tensileStrengthMpa,
     weightPerMeterKg: product.weightPerMeterKg == null ? null : Number(product.weightPerMeterKg),
     finish: product.finish,
@@ -51,6 +73,20 @@ export function toCatalogueProduct(product: ProductRecord) {
     })),
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
+  };
+}
+
+/** Phones cannot load localhost. Serve images from the same host the app called. */
+export function rewriteMediaUrls<T extends { images: { url: string }[]; datasheets: { fileUrl: string }[] }>(
+  product: T,
+  baseUrl: string,
+): T {
+  const origin = baseUrl.replace(/\/$/, "");
+  const rewrite = (url: string) => url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, origin);
+  return {
+    ...product,
+    images: product.images.map((image) => ({ ...image, url: rewrite(image.url) })),
+    datasheets: product.datasheets.map((sheet) => ({ ...sheet, fileUrl: rewrite(sheet.fileUrl) })),
   };
 }
 
@@ -98,6 +134,7 @@ export interface ProductListQuery {
   coreType?: string;
   minDiameter?: number;
   maxDiameter?: number;
+  specOnly?: boolean;
   status?: ProductStatus;
   page?: number;
   pageSize?: number;
@@ -118,14 +155,21 @@ function listWhere(query: ProductListQuery, audience: "public" | "admin"): Prism
   if (query.grade) where.grade = { equals: query.grade, mode: "insensitive" };
   if (query.coating) where.coating = { equals: query.coating, mode: "insensitive" };
   if (query.coreType) where.coreType = { equals: query.coreType, mode: "insensitive" };
+  const and: Prisma.ProductWhereInput[] = [];
   if (query.category) {
-    where.category = {
+    const categoryMatch = {
       OR: [
-        { slug: { equals: query.category, mode: "insensitive" } },
+        { slug: { equals: query.category, mode: "insensitive" as const } },
         { id: query.category },
-        { name: { equals: query.category, mode: "insensitive" } },
+        { name: { equals: query.category, mode: "insensitive" as const } },
       ],
     };
+    and.push({
+      OR: [{ category: categoryMatch }, { categoryLinks: { some: { category: categoryMatch } } }],
+    });
+  }
+  if (query.specOnly) {
+    and.push({ specRows: { some: {} } });
   }
   if (query.minDiameter != null || query.maxDiameter != null) {
     where.diameterMm = {
@@ -135,12 +179,16 @@ function listWhere(query: ProductListQuery, audience: "public" | "admin"): Prism
   }
   if (query.q) {
     const term = query.q.trim().toLowerCase();
-    where.OR = [
-      { searchDocument: { contains: term } },
-      { name: { contains: query.q, mode: "insensitive" } },
-      { sku: { contains: query.q, mode: "insensitive" } },
-    ];
+    and.push({
+      OR: [
+        { searchDocument: { contains: term } },
+        { name: { contains: query.q, mode: "insensitive" } },
+        { sku: { contains: query.q, mode: "insensitive" } },
+        { constructionCode: { contains: query.q, mode: "insensitive" } },
+      ],
+    });
   }
+  if (and.length) where.AND = and;
 
   return where;
 }
@@ -473,11 +521,52 @@ export async function addProductDatasheet(
   });
 }
 
+const CATEGORY_ORDER = [
+  "general-engineering-ropes",
+  "crane-ropes",
+  "elevator-ropes",
+  "fishing-and-shipping-ropes",
+  "haulage-ropes",
+  "mining-ropes",
+  "oil-and-offshore-drilling-ropes",
+  "ropes-for-adventure-sports",
+  "structural-systems-and-safety-systems",
+];
+
 export async function listCategories() {
-  return prisma.productCategory.findMany({
-    select: { id: true, name: true, slug: true, description: true, parentId: true },
+  const rows = await prisma.productCategory.findMany({
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      description: true,
+      parentId: true,
+      productLinks: {
+        where: {
+          product: { status: ProductStatus.ACTIVE, isPubliclyListed: true, specRows: { some: {} } },
+        },
+        select: { productId: true },
+      },
+    },
     orderBy: { name: "asc" },
   });
+  return rows
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      description: row.description,
+      parentId: row.parentId,
+      constructionCount: row.productLinks.length,
+    }))
+    .sort((a, b) => {
+      const aIndex = CATEGORY_ORDER.indexOf(a.slug);
+      const bIndex = CATEGORY_ORDER.indexOf(b.slug);
+      if (aIndex === -1 && bIndex === -1) return a.name.localeCompare(b.name);
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
+      return aIndex - bIndex;
+    });
 }
 
 export async function createCategory(input: { name: string; description?: string; parentId?: string }) {

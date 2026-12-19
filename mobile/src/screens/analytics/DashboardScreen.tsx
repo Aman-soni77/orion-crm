@@ -86,6 +86,7 @@ export function DashboardScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.kicker}>Overview</Text>
         <Text style={styles.title}>Dashboard</Text>
         {data ? <Muted>Scope: {data.scope}</Muted> : null}
         {loading ? <ActivityIndicator color={colors.navy} /> : null}
@@ -152,7 +153,8 @@ export function DashboardScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.sm, paddingBottom: 40 },
-  title: { fontSize: 24, fontWeight: "700", color: colors.ink },
+  kicker: { color: colors.copper, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase", fontSize: 12 },
+  title: { fontSize: 28, fontWeight: "700", color: colors.ink },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   card: {
     backgroundColor: colors.card,
@@ -164,13 +166,13 @@ const styles = StyleSheet.create({
     minWidth: 140,
     flexGrow: 1,
   },
-  value: { fontSize: 22, fontWeight: "700", color: colors.navy },
+  value: { fontSize: 22, fontWeight: "700", color: colors.ink },
   section: { fontWeight: "700", color: colors.ink },
   name: { fontWeight: "700", color: colors.ink },
   block: { gap: 4, marginTop: 8 },
   error: { color: colors.danger },
   barRow: { gap: 4 },
   barLabel: { color: colors.steel, fontSize: 12 },
-  track: { height: 8, backgroundColor: "#E7EEF1", borderRadius: 8, overflow: "hidden" },
+  track: { height: 8, backgroundColor: "#E2E8F0", borderRadius: 8, overflow: "hidden" },
   fill: { height: 8, backgroundColor: colors.copper, borderRadius: 8 },
 });
