@@ -14,6 +14,24 @@ export const colors = {
   warning: "#F59E0B",
 };
 
+/** Shared industrial tokens used by the Home screen and the floating tab bar. */
+export const industrial = {
+  background: "#FAFAF9",
+  header: "#17181B",
+  hero: "#1D1E21",
+  heroDeep: "#0F1011",
+  barEnd: "#121316",
+  shadow: "#0D0E10",
+  orange: "#E8792F",
+  orangeSoft: "#F2A868",
+  border: "#EFEDE9",
+  muted: "#9A9A9D",
+  mutedStrong: "#8E8E91",
+  tabInactive: "#8C8C90",
+  white: "#FFFFFF",
+  ink: "#17181B",
+};
+
 export const spacing = {
   xs: 6,
   sm: 10,

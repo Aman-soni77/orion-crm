@@ -3,6 +3,8 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Text } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FloatingTabBar, floatingTabBarInset } from "./FloatingTabBar";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { ProductListScreen } from "../screens/ProductListScreen";
@@ -132,47 +134,29 @@ function EnquiriesNavigator() {
 
 function MainTabs() {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const showWork = Boolean(user && user.role !== "CUSTOMER_DEALER");
 
   return (
     <Tab.Navigator
+      tabBar={(props) => <FloatingTabBar {...props} hasUnreadEnquiries={false} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.copper,
-        tabBarInactiveTintColor: colors.muted,
+        tabBarShowLabel: false,
+        sceneStyle: { paddingBottom: floatingTabBarInset(insets.bottom) },
         tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.line,
-          borderTopWidth: 1,
-          paddingTop: 4,
-          height: 62,
+          position: "absolute",
+          backgroundColor: "transparent",
+          borderTopWidth: 0,
+          elevation: 0,
         },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
       }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: "Home", tabBarIcon: () => <Text>⌂</Text> }} />
-      <Tab.Screen
-        name="Products"
-        component={CatalogueNavigator}
-        options={{ tabBarLabel: "Products", tabBarIcon: () => <Text>▦</Text> }}
-      />
-      <Tab.Screen
-        name="Enquiries"
-        component={EnquiriesNavigator}
-        options={{ tabBarLabel: "Enquiries", tabBarIcon: () => <Text>✉</Text> }}
-      />
-      {showWork ? (
-        <Tab.Screen
-          name="Work"
-          component={WorkNavigator}
-          options={{ tabBarLabel: "Sales", tabBarIcon: () => <Text>▣</Text> }}
-        />
-      ) : null}
-      <Tab.Screen
-        name="Account"
-        component={AccountNavigator}
-        options={{ tabBarLabel: "Account", tabBarIcon: () => <Text>☺</Text> }}
-      />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: "Home" }} />
+      <Tab.Screen name="Products" component={CatalogueNavigator} options={{ title: "Products" }} />
+      <Tab.Screen name="Enquiries" component={EnquiriesNavigator} options={{ title: "Enquiries" }} />
+      {showWork ? <Tab.Screen name="Work" component={WorkNavigator} options={{ title: "Sales" }} /> : null}
+      <Tab.Screen name="Account" component={AccountNavigator} options={{ title: "Account" }} />
     </Tab.Navigator>
   );
 }

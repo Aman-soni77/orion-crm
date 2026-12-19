@@ -1,11 +1,22 @@
 import React, { useEffect, useState } from "react";
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, Product } from "../api/client";
+import { CatalogueImage } from "../components/CatalogueImage";
+import { IndustryCard } from "../components/IndustryCard";
 import { MainTabParamList } from "../navigation/types";
-import { colors, spacing } from "../theme";
+import { industrial as palette } from "../theme";
 
 type Category = {
   id: string;
@@ -31,9 +42,15 @@ function rangeLabel(product: Product): string {
   return `${product.diameterMm} mm`;
 }
 
+function industryLabel(name: string): string {
+  return name.replace(" Ropes", "").replace(" and Safety Systems", "");
+}
+
 export function HomeScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const industryWidth = Math.min(168, Math.max(132, width * 0.38));
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [constructionTotal, setConstructionTotal] = useState<number | null>(null);
@@ -44,7 +61,7 @@ export function HomeScreen() {
       .catch(() => setCategories([]));
     api<CataloguePage>("/api/products?specOnly=true&pageSize=4")
       .then((page) => {
-        setProducts(page.data);
+        setProducts(page.data.slice(0, 4));
         setConstructionTotal(page.pagination.total);
       })
       .catch(() => setProducts([]));
@@ -70,23 +87,28 @@ export function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <View style={styles.headerSide} />
           <Image source={logo} style={styles.logo} resizeMode="contain" />
-          <View style={styles.headerSide}>
+          <View style={[styles.headerSide, styles.headerActions]}>
             <Pressable accessibilityLabel="Search products" onPress={openProducts} style={styles.iconButton}>
               <Text style={styles.icon}>⌕</Text>
             </Pressable>
-            <Pressable accessibilityLabel="Account" onPress={() => navigation.navigate("Account")} style={styles.iconButton}>
+            <Pressable
+              accessibilityLabel="Account"
+              onPress={() => navigation.navigate("Account")}
+              style={styles.iconButton}
+            >
               <Text style={styles.icon}>☺</Text>
             </Pressable>
           </View>
         </View>
 
         <View style={styles.hero}>
+          <View style={styles.heroGlow} />
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>Est. 1992 · ISO 9001 Certified</Text>
+            <Text style={styles.badgeText}>EST. 1992 · ISO 9001 CERTIFIED</Text>
           </View>
           <Text style={styles.headline}>Strength in every strand.</Text>
           <Text style={styles.support}>
@@ -101,7 +123,7 @@ export function HomeScreen() {
           <View style={styles.stats}>
             <Stat value={YEARS_IN_OPERATION} label="Yrs experience" />
             <Stat value={constructionTotal == null ? "—" : String(constructionTotal)} label="Constructions" />
-            <Stat value={categories.length ? String(categories.length) : "—"} label="Segments" />
+            <Stat value={categories.length ? String(categories.length) : "—"} label="Segments served" />
           </View>
         </View>
 
@@ -118,41 +140,44 @@ export function HomeScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.industryList}
           renderItem={({ item }) => (
-            <Pressable style={styles.industryCard} onPress={() => openCategory(item)}>
-              <Text style={styles.industryIcon}>▣</Text>
-              <Text style={styles.industryName}>{item.name.replace(" Ropes", "")}</Text>
-              <Text style={styles.industryCount}>{item.constructionCount} products</Text>
-            </Pressable>
+            <IndustryCard
+              id={item.id}
+              slug={item.slug}
+              title={industryLabel(item.name)}
+              count={item.constructionCount}
+              width={industryWidth}
+              onPress={() => openCategory(item)}
+            />
           )}
         />
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Featured Products</Text>
+          <Text style={styles.sectionTitle}>Explore Products</Text>
           <Pressable onPress={openProducts}>
             <Text style={styles.viewAll}>View all →</Text>
           </Pressable>
         </View>
         <View style={styles.productList}>
           {products.map((product) => (
-            <View key={product.id} style={styles.productRow}>
+            <Pressable key={product.id} style={styles.productRow} onPress={() => openProduct(product)}>
+              <CatalogueImage images={product.images} style={styles.productImage} />
               <View style={styles.productCopy}>
                 <Text style={styles.productName}>{product.name}</Text>
                 <Text style={styles.productMeta}>
                   {product.constructionCode || product.construction} · ⌀ {rangeLabel(product)}
                 </Text>
               </View>
-              <Pressable onPress={() => openProduct(product)}>
-                <Text style={styles.specs}>Specs →</Text>
-              </Pressable>
-            </View>
+              <Text style={styles.specs}>Specs →</Text>
+            </Pressable>
           ))}
         </View>
 
         <View style={styles.promo}>
-          <Text style={styles.promoKicker}>Custom requirements</Text>
+          <Text style={styles.promoKicker}>CUSTOM REQUIREMENTS</Text>
           <Text style={styles.promoTitle}>Need a non-standard specification?</Text>
           <Text style={styles.promoCopy}>
-            The engineering team designs and manufactures wire ropes to the diameter, construction, and load you specify.
+            Our engineering team designs and manufactures wire ropes to your exact diameter, construction, and load
+            requirement.
           </Text>
           <Pressable style={styles.primaryButton} onPress={openProducts}>
             <Text style={styles.primaryLabel}>Request Quotation</Text>
@@ -173,98 +198,115 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+  screen: { flex: 1, backgroundColor: palette.background },
+  scroll: { paddingBottom: 28 },
   header: {
-    backgroundColor: "#17181B",
+    backgroundColor: palette.header,
     minHeight: 58,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 16,
     paddingBottom: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  headerSide: { width: 72, flexDirection: "row", justifyContent: "flex-end", gap: 4 },
-  logo: { width: 116, height: 28 },
-  iconButton: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
-  icon: { color: "#fff", fontSize: 18 },
-  hero: { backgroundColor: colors.navy, padding: spacing.lg, gap: 12 },
+  headerSide: { width: 76 },
+  headerActions: { flexDirection: "row", justifyContent: "flex-end", gap: 2 },
+  logo: { width: 124, height: 30 },
+  iconButton: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },
+  icon: { color: palette.white, fontSize: 18 },
+  hero: {
+    backgroundColor: palette.hero,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 22,
+    gap: 12,
+    overflow: "hidden",
+  },
+  heroGlow: {
+    position: "absolute",
+    right: -40,
+    top: -30,
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: palette.heroDeep,
+    opacity: 0.9,
+  },
   badge: {
     alignSelf: "flex-start",
     borderWidth: 1,
-    borderColor: "#3A3D44",
+    borderColor: "#3A342C",
+    backgroundColor: "#241C16",
     borderRadius: 999,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
-  badgeText: { color: "#F2A868", fontSize: 11, fontWeight: "700", letterSpacing: 0.4 },
-  headline: { color: "#fff", fontSize: 34, fontWeight: "800", lineHeight: 38 },
+  badgeText: { color: palette.orangeSoft, fontSize: 11, fontWeight: "700", letterSpacing: 0.6 },
+  headline: { color: palette.white, fontSize: 36, fontWeight: "800", lineHeight: 40, maxWidth: 280 },
   support: { color: "#C8C8CC", fontSize: 15, lineHeight: 22 },
   primaryButton: {
-    backgroundColor: colors.copper,
+    backgroundColor: palette.orange,
     borderRadius: 12,
-    minHeight: 48,
+    minHeight: 50,
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryLabel: { color: "#fff", fontWeight: "800", fontSize: 16 },
+  primaryLabel: { color: palette.white, fontWeight: "800", fontSize: 16 },
   secondaryButton: {
     borderWidth: 1,
-    borderColor: "#E7E5E4",
+    borderColor: "#5C5C60",
     borderRadius: 12,
-    minHeight: 48,
+    minHeight: 50,
     alignItems: "center",
     justifyContent: "center",
   },
-  secondaryLabel: { color: "#fff", fontWeight: "700", fontSize: 16 },
-  stats: { flexDirection: "row", marginTop: 8 },
+  secondaryLabel: { color: palette.white, fontWeight: "700", fontSize: 16 },
+  stats: {
+    flexDirection: "row",
+    marginTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: "#2C2D31",
+    paddingTop: 14,
+  },
   stat: { flex: 1 },
-  statValue: { color: "#fff", fontSize: 20, fontWeight: "800" },
-  statLabel: { color: "#9A9A9D", fontSize: 12, marginTop: 2 },
+  statValue: { color: palette.orange, fontSize: 22, fontWeight: "800" },
+  statLabel: { color: palette.muted, fontSize: 12, marginTop: 2 },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: 16,
+    paddingTop: 22,
+    paddingBottom: 12,
   },
-  sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: "800" },
-  viewAll: { color: colors.copper, fontWeight: "700" },
-  industryList: { paddingHorizontal: spacing.md, gap: 10 },
-  industryCard: {
-    width: 148,
-    backgroundColor: colors.navy,
-    borderRadius: 16,
-    padding: 14,
-    gap: 8,
-    minHeight: 132,
-  },
-  industryIcon: { color: colors.copper, fontSize: 18 },
-  industryName: { color: "#fff", fontWeight: "800", fontSize: 16 },
-  industryCount: { color: "#9A9A9D", fontSize: 12 },
-  productList: { paddingHorizontal: spacing.md, gap: 10 },
+  sectionTitle: { color: palette.ink, fontSize: 20, fontWeight: "800" },
+  viewAll: { color: palette.orange, fontWeight: "700" },
+  industryList: { paddingHorizontal: 16, gap: 12 },
+  productList: { paddingHorizontal: 16, gap: 10 },
   productRow: {
-    backgroundColor: colors.card,
-    borderRadius: 14,
+    backgroundColor: palette.white,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#EFEDE9",
-    padding: 14,
+    borderColor: palette.border,
+    padding: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
+  productImage: { width: 56, height: 56, borderRadius: 12, backgroundColor: "#F3F1EE" },
   productCopy: { flex: 1, gap: 4 },
-  productName: { color: colors.ink, fontWeight: "800", fontSize: 16 },
-  productMeta: { color: "#8E8E91", fontSize: 13 },
-  specs: { color: colors.copper, fontWeight: "800" },
+  productName: { color: palette.ink, fontWeight: "800", fontSize: 16 },
+  productMeta: { color: palette.mutedStrong, fontSize: 13 },
+  specs: { color: palette.orange, fontWeight: "800" },
   promo: {
-    margin: spacing.md,
-    backgroundColor: colors.navy,
-    borderRadius: 18,
-    padding: spacing.lg,
+    margin: 16,
+    marginTop: 22,
+    backgroundColor: palette.heroDeep,
+    borderRadius: 20,
+    padding: 20,
     gap: 10,
   },
-  promoKicker: { color: colors.copper, fontWeight: "800", letterSpacing: 0.6, fontSize: 12 },
-  promoTitle: { color: "#fff", fontSize: 24, fontWeight: "800" },
-  promoCopy: { color: "#C8C8CC", lineHeight: 20 },
+  promoKicker: { color: palette.orange, fontWeight: "800", letterSpacing: 0.8, fontSize: 12 },
+  promoTitle: { color: palette.white, fontSize: 26, fontWeight: "800", lineHeight: 30 },
+  promoCopy: { color: "#C8C8CC", lineHeight: 21 },
 });
