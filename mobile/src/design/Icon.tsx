@@ -7,6 +7,7 @@ export type IconName =
   | "bell"
   | "arrowRight"
   | "chevronRight"
+  | "chevronLeft"
   | "trend"
   | "box"
   | "target"
@@ -81,6 +82,8 @@ function renderGlyph(
       return <Path d="M5 12h14M13 6l6 6-6 6" {...p} />;
     case "chevronRight":
       return <Path d="M9.5 6l6 6-6 6" {...p} />;
+    case "chevronLeft":
+      return <Path d="M14.5 6l-6 6 6 6" {...p} />;
     case "trend":
       return (
         <>

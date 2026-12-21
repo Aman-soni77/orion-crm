@@ -19,7 +19,7 @@ const INDUSTRY_ICONS: Record<string, IndustryIconName> = {
   "general-engineering": "gear",
 };
 
-function industryIcon(slug: string): IndustryIconName {
+export function industryIcon(slug: string): IndustryIconName {
   return INDUSTRY_ICONS[slug] ?? INDUSTRY_ICONS[slug.replace(/-ropes$/, "")] ?? "rope";
 }
 
@@ -84,7 +84,7 @@ export const IndustryCard = memo(function IndustryCard({
   );
 });
 
-function IndustryIcon({ name, color, size }: { name: IndustryIconName; color: string; size: number }) {
+export function IndustryIcon({ name, color, size }: { name: IndustryIconName; color: string; size: number }) {
   const stroke = 1.7;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

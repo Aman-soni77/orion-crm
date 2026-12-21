@@ -19,12 +19,14 @@ export const CatalogueImage = memo(function CatalogueImage({
   style,
   width,
   priority = "normal",
+  contentFit = "cover",
 }: {
   images: Product["images"];
   style: StyleProp<ImageStyle>;
   /** Rendered width in dp, used to request a right-sized file. */
   width: number;
   priority?: "low" | "normal" | "high";
+  contentFit?: "cover" | "contain";
 }) {
   const candidates = useMemo(() => {
     const ordered = [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
@@ -46,7 +48,7 @@ export const CatalogueImage = memo(function CatalogueImage({
     <Image
       source={{ uri }}
       style={[{ backgroundColor: palette.steel100 }, style]}
-      contentFit="cover"
+      contentFit={contentFit}
       cachePolicy="memory-disk"
       transition={180}
       priority={priority}

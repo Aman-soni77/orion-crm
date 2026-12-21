@@ -82,12 +82,12 @@ function CatalogueNavigator() {
       <CatalogueStack.Screen
         name="ConstructionList"
         component={ConstructionListScreen}
-        options={({ route }) => ({ title: route.params.categoryName })}
+        options={({ route }) => ({ title: route.params.categoryName, headerShown: false })}
       />
       <CatalogueStack.Screen
         name="ProductDetail"
         component={ProductDetailScreen}
-        options={({ route }) => ({ title: route.params.productName ?? "Product" })}
+        options={({ route }) => ({ title: route.params.productName ?? "Product", headerShown: false })}
       />
       <CatalogueStack.Screen name="EnquiryForm" component={EnquiryFormScreen} options={{ title: "Enquiry" }} />
     </CatalogueStack.Navigator>
