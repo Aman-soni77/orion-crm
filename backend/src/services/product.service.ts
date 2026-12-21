@@ -2,6 +2,14 @@ import { Prisma, ProductStatus, Role } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { AppError } from "../utils/AppError";
 import { storeFile } from "../lib/storage";
+import { createTtlCache } from "../lib/ttlCache";
+
+/** Public catalogue reads. Cleared on every catalogue write made through this service. */
+const catalogueCache = createTtlCache(120_000);
+
+export function invalidateCatalogueCache() {
+  catalogueCache.clear();
+}
 
 const publicProductInclude = {
   category: { select: { id: true, name: true, slug: true } },
@@ -76,6 +84,46 @@ export function toCatalogueProduct(product: ProductRecord) {
   };
 }
 
+/** Fields a catalogue card needs. Spec tables, highlights, and datasheets stay on the detail endpoint. */
+const productCardSelect = {
+  id: true,
+  sku: true,
+  name: true,
+  slug: true,
+  segment: true,
+  construction: true,
+  constructionCode: true,
+  diameterMm: true,
+  diameterMinMm: true,
+  diameterMaxMm: true,
+  category: { select: { id: true, name: true, slug: true } },
+  images: {
+    orderBy: [{ isPrimary: "desc" as const }, { sortOrder: "asc" as const }],
+    take: 3,
+    select: { id: true, url: true, altText: true, sortOrder: true, isPrimary: true },
+  },
+} satisfies Prisma.ProductSelect;
+
+type ProductCardRecord = Prisma.ProductGetPayload<{ select: typeof productCardSelect }>;
+
+export function toCatalogueCard(product: ProductCardRecord) {
+  return {
+    id: product.id,
+    sku: product.sku,
+    name: product.name,
+    slug: product.slug,
+    segment: product.segment,
+    category: product.category,
+    construction: product.construction,
+    constructionCode: product.constructionCode,
+    diameterMm: Number(product.diameterMm),
+    diameterMinMm: product.diameterMinMm == null ? null : Number(product.diameterMinMm),
+    diameterMaxMm: product.diameterMaxMm == null ? null : Number(product.diameterMaxMm),
+    images: product.images,
+    datasheets: [] as { id: string; title: string; fileUrl: string; mimeType: string | null }[],
+  };
+}
+
 /** Phones cannot load localhost. Serve images from the same host the app called. */
 export function rewriteMediaUrls<T extends { images: { url: string }[]; datasheets: { fileUrl: string }[] }>(
   product: T,
@@ -138,6 +186,8 @@ export interface ProductListQuery {
   status?: ProductStatus;
   page?: number;
   pageSize?: number;
+  /** `card` returns the lightweight shape used by catalogue grids. */
+  view?: "card" | "full";
 }
 
 function listWhere(query: ProductListQuery, audience: "public" | "admin"): Prisma.ProductWhereInput {
@@ -178,14 +228,18 @@ function listWhere(query: ProductListQuery, audience: "public" | "admin"): Prism
     };
   }
   if (query.q) {
-    const term = query.q.trim().toLowerCase();
+    const raw = query.q.trim();
+    // Construction codes are stored as "6×36" but typed as "6x36"; match either spelling.
+    const variants = [
+      ...new Set([raw, raw.replace(/(\d)\s*[xX]\s*(\d)/g, "$1×$2"), raw.replace(/(\d)\s*×\s*(\d)/g, "$1x$2")]),
+    ];
     and.push({
-      OR: [
-        { searchDocument: { contains: term } },
-        { name: { contains: query.q, mode: "insensitive" } },
-        { sku: { contains: query.q, mode: "insensitive" } },
-        { constructionCode: { contains: query.q, mode: "insensitive" } },
-      ],
+      OR: variants.flatMap((variant) => [
+        { searchDocument: { contains: variant.toLowerCase() } },
+        { name: { contains: variant, mode: "insensitive" as const } },
+        { sku: { contains: variant, mode: "insensitive" as const } },
+        { constructionCode: { contains: variant, mode: "insensitive" as const } },
+      ]),
     });
   }
   if (and.length) where.AND = and;
@@ -193,35 +247,41 @@ function listWhere(query: ProductListQuery, audience: "public" | "admin"): Prism
   return where;
 }
 
-export async function listProducts(query: ProductListQuery, audience: "public" | "admin") {
+async function loadProductPage(query: ProductListQuery, audience: "public" | "admin") {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 20));
   const where = listWhere(query, audience);
+  const window = { where, orderBy: [{ name: "asc" as const }], skip: (page - 1) * pageSize, take: pageSize };
+  const pagination = (total: number) => ({ page, pageSize, total, totalPages: Math.ceil(total / pageSize) });
 
-  const [total, rows] = await prisma.$transaction([
+  if (query.view === "card") {
+    const [total, rows] = await Promise.all([
+      prisma.product.count({ where }),
+      prisma.product.findMany({ ...window, select: productCardSelect, relationLoadStrategy: "join" }),
+    ]);
+    return { data: rows.map(toCatalogueCard), pagination: pagination(total) };
+  }
+
+  const [total, rows] = await Promise.all([
     prisma.product.count({ where }),
-    prisma.product.findMany({
-      where,
-      include: publicProductInclude,
-      orderBy: [{ name: "asc" }],
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
+    prisma.product.findMany({ ...window, include: publicProductInclude, relationLoadStrategy: "join" }),
   ]);
-
-  return {
-    data: rows.map(toCatalogueProduct),
-    pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
-  };
+  return { data: rows.map(toCatalogueProduct), pagination: pagination(total) };
 }
 
-export async function getProduct(idOrSlug: string, audience: "public" | "admin") {
+export function listProducts(query: ProductListQuery, audience: "public" | "admin") {
+  if (audience !== "public") return loadProductPage(query, audience);
+  return catalogueCache.get(`list:${JSON.stringify(query)}`, () => loadProductPage(query, audience));
+}
+
+async function loadProduct(idOrSlug: string, audience: "public" | "admin") {
   const product = await prisma.product.findFirst({
     where: {
       OR: [{ id: idOrSlug }, { slug: idOrSlug }],
       ...(audience === "public" ? { status: ProductStatus.ACTIVE, isPubliclyListed: true } : {}),
     },
     include: publicProductInclude,
+    relationLoadStrategy: "join",
   });
   if (!product) {
     throw new AppError(404, "Product not found");
@@ -229,7 +289,16 @@ export async function getProduct(idOrSlug: string, audience: "public" | "admin")
   return toCatalogueProduct(product);
 }
 
-export async function listFilterOptions() {
+export function getProduct(idOrSlug: string, audience: "public" | "admin") {
+  if (audience !== "public") return loadProduct(idOrSlug, audience);
+  return catalogueCache.get(`product:${idOrSlug}`, () => loadProduct(idOrSlug, audience));
+}
+
+export function listFilterOptions() {
+  return catalogueCache.get("filters", loadFilterOptions);
+}
+
+async function loadFilterOptions() {
   const where: Prisma.ProductWhereInput = { status: ProductStatus.ACTIVE, isPubliclyListed: true };
   const [segments, constructions, grades, coatings, coreTypes, categories, diameter] = await Promise.all([
     prisma.product.findMany({ where, distinct: ["segment"], select: { segment: true }, orderBy: { segment: "asc" } }),
@@ -346,6 +415,7 @@ export async function createProduct(input: ProductWriteInput, createdById: strin
     include: publicProductInclude,
   });
 
+  invalidateCatalogueCache();
   return toCatalogueProduct(product);
 }
 
@@ -428,6 +498,7 @@ export async function updateProduct(id: string, input: Partial<ProductWriteInput
     }
   }
 
+  invalidateCatalogueCache();
   return getProduct(product.id, "admin");
 }
 
@@ -439,6 +510,7 @@ export async function archiveProduct(id: string) {
     data: { status: ProductStatus.ARCHIVED, isPubliclyListed: false },
     include: publicProductInclude,
   });
+  invalidateCatalogueCache();
   return toCatalogueProduct(product);
 }
 
@@ -470,7 +542,7 @@ export async function addProductImage(
   });
 
   const count = await prisma.productImage.count({ where: { productId } });
-  return prisma.productImage.create({
+  const image = await prisma.productImage.create({
     data: {
       productId,
       url: stored.url,
@@ -480,6 +552,8 @@ export async function addProductImage(
       isPrimary: count === 0,
     },
   });
+  invalidateCatalogueCache();
+  return image;
 }
 
 export async function addProductDatasheet(
@@ -509,7 +583,7 @@ export async function addProductDatasheet(
     },
   });
 
-  return prisma.productDatasheet.create({
+  const sheet = await prisma.productDatasheet.create({
     data: {
       productId,
       title: title || file.originalname,
@@ -519,6 +593,8 @@ export async function addProductDatasheet(
       fileSizeBytes: file.buffer.length,
     },
   });
+  invalidateCatalogueCache();
+  return sheet;
 }
 
 const CATEGORY_ORDER = [
@@ -533,8 +609,13 @@ const CATEGORY_ORDER = [
   "structural-systems-and-safety-systems",
 ];
 
-export async function listCategories() {
+export function listCategories() {
+  return catalogueCache.get("categories", loadCategories);
+}
+
+async function loadCategories() {
   const rows = await prisma.productCategory.findMany({
+    relationLoadStrategy: "join",
     select: {
       id: true,
       name: true,
@@ -571,7 +652,7 @@ export async function listCategories() {
 
 export async function createCategory(input: { name: string; description?: string; parentId?: string }) {
   const slug = slugify(input.name);
-  return prisma.productCategory.create({
+  const category = await prisma.productCategory.create({
     data: {
       name: input.name.trim(),
       slug,
@@ -579,6 +660,8 @@ export async function createCategory(input: { name: string; description?: string
       parentId: input.parentId,
     },
   });
+  invalidateCatalogueCache();
+  return category;
 }
 
 /** Roles allowed to maintain the catalogue. Technical staff can read admin listings. */

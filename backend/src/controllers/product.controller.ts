@@ -18,7 +18,10 @@ const listQuerySchema = z.object({
   status: z.nativeEnum(ProductStatus).optional(),
   page: z.coerce.number().int().positive().optional(),
   pageSize: z.coerce.number().int().positive().optional(),
+  view: z.enum(["card", "full"]).optional(),
 });
+
+const PUBLIC_CACHE = "public, max-age=60, stale-while-revalidate=300";
 
 const productWriteSchema = z.object({
   sku: z.string().min(1),
@@ -89,20 +92,23 @@ function catalogueQuery(req: Request) {
 export async function listPublic(req: Request, res: Response) {
   const result = await productService.listProducts(catalogueQuery(req), "public");
   const base = mediaBase(req);
-  res.json({ ...result, data: result.data.map((product) => productService.rewriteMediaUrls(product, base)) });
+  const data = result.data.map((product: Parameters<typeof productService.rewriteMediaUrls>[0]) =>
+    productService.rewriteMediaUrls(product, base),
+  );
+  res.set("Cache-Control", PUBLIC_CACHE).json({ ...result, data });
 }
 
 export async function getPublic(req: Request, res: Response) {
   const product = await productService.getProduct(param(req, "id"), "public");
-  res.json(productService.rewriteMediaUrls(product, mediaBase(req)));
+  res.set("Cache-Control", PUBLIC_CACHE).json(productService.rewriteMediaUrls(product, mediaBase(req)));
 }
 
 export async function filters(_req: Request, res: Response) {
-  res.json(await productService.listFilterOptions());
+  res.set("Cache-Control", PUBLIC_CACHE).json(await productService.listFilterOptions());
 }
 
 export async function categories(_req: Request, res: Response) {
-  res.json(await productService.listCategories());
+  res.set("Cache-Control", PUBLIC_CACHE).json(await productService.listCategories());
 }
 
 export async function listAdmin(req: Request, res: Response) {
