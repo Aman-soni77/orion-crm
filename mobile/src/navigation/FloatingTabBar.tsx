@@ -10,6 +10,11 @@ export function floatingTabBarInset(bottomInset: number) {
   return 8 + 64 + Math.max(bottomInset, 22);
 }
 
+/** Bottom space a tab screen must leave so its last item can scroll clear of the floating bar. */
+export function useTabBarInset() {
+  return floatingTabBarInset(useSafeAreaInsets().bottom);
+}
+
 const ICONS: Record<string, (color: string) => React.ReactNode> = {
   Home: (color) => (
     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">

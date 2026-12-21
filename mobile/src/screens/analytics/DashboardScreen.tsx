@@ -2,33 +2,9 @@ import React, { useCallback, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { api } from "../../api/client";
+import { DashboardData } from "../../api/dashboard";
 import { Muted, Screen } from "../../components/ui";
 import { colors, spacing } from "../../theme";
-
-interface DashboardData {
-  scope: string;
-  totalCustomers: number;
-  enquiriesThisWeek: number;
-  enquiriesThisMonth: number;
-  activeLeads: number;
-  pendingQuotations: number;
-  confirmedOrders: number;
-  revenue: { currentPeriod: number; previousPeriod: number; changePercent: number; periodLabel: string };
-  salespersonPerformance: {
-    salesperson: { id: string; firstName: string; lastName: string };
-    visitsDone: number;
-    leadsConverted: number;
-    acceptedQuotations: number;
-    revenue: number;
-  }[];
-  territoryReports: {
-    territory: { id: string; name: string; code: string };
-    customers: number;
-    leads: number;
-    confirmedOrders: number;
-    revenue: number;
-  }[];
-}
 
 function Bar({ label, value, max }: { label: string; value: number; max: number }) {
   const width = max <= 0 ? 0 : Math.max(4, Math.round((value / max) * 100));

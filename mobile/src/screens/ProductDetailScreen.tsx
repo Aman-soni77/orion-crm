@@ -1,8 +1,20 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { api, Product } from "../api/client";
+import { useProduct } from "../api/catalogue";
+import { Product } from "../api/client";
 import { CatalogueImage } from "../components/CatalogueImage";
+import { Skeleton } from "../design/Skeleton";
+import { useTabBarInset } from "../navigation/FloatingTabBar";
 import { Button, Muted, Screen } from "../components/ui";
 import { CatalogueStackParamList } from "../navigation/types";
 import { colors, spacing } from "../theme";
@@ -19,16 +31,14 @@ function rangeLabel(product: Product): string {
 }
 
 export function ProductDetailScreen({ route, navigation }: Props) {
-  const [product, setProduct] = useState<Product | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { width } = useWindowDimensions();
+  const tabBarInset = useTabBarInset();
+  const query = useProduct(route.params.productId);
+  const product = query.data ?? null;
+  const error = query.error?.message ?? null;
+  const partial = query.isPlaceholderData;
   const [tab, setTab] = useState<Tab>("Overview");
   const [grade, setGrade] = useState("All");
-
-  useEffect(() => {
-    api<Product>(`/api/products/${route.params.productId}`)
-      .then(setProduct)
-      .catch((err: Error) => setError(err.message));
-  }, [route.params.productId]);
 
   const grades = useMemo(() => {
     const values = product?.specColumns?.flatMap((column) => (column.grade ? [column.grade] : [])) ?? [];
@@ -58,10 +68,20 @@ export function ProductDetailScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content}>
-        <CatalogueImage images={product.images} style={styles.image} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + 96 }]}>
+        <CatalogueImage images={product.images} width={width} priority="high" style={styles.image} />
         <Text style={styles.name}>{product.name}</Text>
         <Muted>{product.constructionCode || product.construction}</Muted>
+        {partial ? (
+          <View style={styles.section}>
+            <Skeleton style={styles.skelTabs} />
+            <Skeleton style={styles.skelBlock} />
+            <Skeleton style={styles.skelBlock} />
+          </View>
+        ) : null}
+        {partial ? null : (
+          <>
+
         <View style={styles.tabs}>
           {tabs.map((item) => (
             <Pressable key={item} onPress={() => setTab(item)} style={[styles.tab, tab === item && styles.tabActive]}>
@@ -152,8 +172,10 @@ export function ProductDetailScreen({ route, navigation }: Props) {
             ))}
           </View>
         ) : null}
+          </>
+        )}
       </ScrollView>
-      <View style={styles.footer}>
+      <View style={[styles.footer, { bottom: tabBarInset }]}>
         <Button
           label="Request quotation"
           onPress={() => navigation.navigate("EnquiryForm", { productId: product.id, productName: product.name })}
@@ -214,4 +236,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
   },
   error: { color: colors.danger },
+  skelTabs: { height: 34, width: "80%", borderRadius: 999 },
+  skelBlock: { height: 72, width: "100%" },
 });

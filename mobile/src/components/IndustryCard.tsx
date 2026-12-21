@@ -1,129 +1,88 @@
-import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
-import { industrial as palette } from "../theme";
-
-type IndustryStyle = {
-  gradient: [string, string];
-  accent: string;
-  accentSoft: string;
-  glyph: string;
-  icon: IndustryIconName;
-};
+import React, { memo } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { industryPhotoUrl } from "../api/media";
+import { Icon } from "../design/Icon";
+import { PressableScale } from "../design/PressableScale";
+import { palette, radius, shadow, spacing, type } from "../theme";
 
 type IndustryIconName = "gear" | "hook" | "elevator" | "marine" | "truck" | "pickaxe" | "rope";
 
-const INDUSTRY_STYLES: Record<string, IndustryStyle> = {
-  crane: {
-    gradient: ["#3A2E22", "#191512"],
-    accent: "#E8792F",
-    accentSoft: "#F2A868",
-    glyph: "#E8792F",
-    icon: "hook",
-  },
-  mining: {
-    gradient: ["#3A2420", "#1A1210"],
-    accent: "#D08A6A",
-    accentSoft: "#E6B59E",
-    glyph: "#D08A6A",
-    icon: "pickaxe",
-  },
-  elevator: {
-    gradient: ["#1E3A3A", "#0F1C1C"],
-    accent: "#6FC9C0",
-    accentSoft: "#9BDED6",
-    glyph: "#6FC9C0",
-    icon: "elevator",
-  },
-  "fishing-and-shipping": {
-    gradient: ["#1C2E42", "#0E1620"],
-    accent: "#6FA8C9",
-    accentSoft: "#A8CBE0",
-    glyph: "#6FA8C9",
-    icon: "marine",
-  },
-  haulage: {
-    gradient: ["#3A2A1C", "#1A130D"],
-    accent: "#D99A52",
-    accentSoft: "#E8BD8E",
-    glyph: "#D99A52",
-    icon: "truck",
-  },
-  "general-engineering": {
-    gradient: ["#3B4048", "#1C1F24"],
-    accent: "#E8A876",
-    accentSoft: "#F4F1EC",
-    glyph: "#F4F1EC",
-    icon: "gear",
-  },
+const INDUSTRY_ICONS: Record<string, IndustryIconName> = {
+  crane: "hook",
+  mining: "pickaxe",
+  elevator: "elevator",
+  "fishing-and-shipping": "marine",
+  haulage: "truck",
+  "general-engineering": "gear",
 };
 
-const FALLBACK_STYLE: IndustryStyle = {
-  gradient: [palette.hero, palette.heroDeep],
-  accent: palette.orange,
-  accentSoft: palette.orangeSoft,
-  glyph: palette.orange,
-  icon: "rope",
-};
-
-function industryKey(slug: string): string {
-  return slug.replace(/-ropes$/, "");
+function industryIcon(slug: string): IndustryIconName {
+  return INDUSTRY_ICONS[slug] ?? INDUSTRY_ICONS[slug.replace(/-ropes$/, "")] ?? "rope";
 }
 
-export function industryStyle(slug: string): IndustryStyle {
-  return INDUSTRY_STYLES[slug] ?? INDUSTRY_STYLES[industryKey(slug)] ?? FALLBACK_STYLE;
-}
+/** Shown under the photo while it loads and if it fails, so the card never flashes white. */
+const SCRIM = ["rgba(11,12,14,0)", "rgba(11,12,14,0.35)", "rgba(11,12,14,0.92)"] as const;
 
-function tint(hex: string, alpha: number): string {
-  const value = hex.replace("#", "");
-  const r = parseInt(value.slice(0, 2), 16);
-  const g = parseInt(value.slice(2, 4), 16);
-  const b = parseInt(value.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-export function IndustryCard({
-  id,
+export const IndustryCard = memo(function IndustryCard({
   slug,
   title,
   count,
   width,
+  height,
   onPress,
+  onPressIn,
 }: {
-  id: string;
   slug: string;
   title: string;
   count: number;
   width: number;
+  height: number;
   onPress: () => void;
+  onPressIn?: () => void;
 }) {
-  const style = industryStyle(slug);
-  const gradientId = `industry-${id}`;
+  const photo = industryPhotoUrl(slug, width);
 
   return (
-    <Pressable style={[styles.card, { width }]} onPress={onPress}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={style.gradient[0]} />
-            <Stop offset="1" stopColor={style.gradient[1]} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" rx="18" fill={`url(#${gradientId})`} />
-      </Svg>
-      <View pointerEvents="none" style={styles.glyph}>
-        <IndustryIcon name={style.icon} color={style.glyph} size={150} />
-      </View>
-      <View style={[styles.badge, { backgroundColor: tint(style.accent, 0.2) }]}>
-        <IndustryIcon name={style.icon} color={style.accentSoft} size={22} />
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${count} products`}
+      onPress={onPress}
+      onPressIn={onPressIn}
+      style={[styles.card, { width, height }]}
+    >
+      {photo ? (
+        <Image
+          source={{ uri: photo }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={220}
+          recyclingKey={photo}
+        />
+      ) : null}
+      <LinearGradient colors={SCRIM} locations={[0.2, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      <View style={styles.badge}>
+        <IndustryIcon name={industryIcon(slug)} color={palette.white} size={18} />
       </View>
       <View style={styles.copy}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.count}>{count} products</Text>
+        <Text style={styles.title} numberOfLines={2}>
+          {title}
+        </Text>
+        <View style={styles.meta}>
+          <Text style={styles.count} numberOfLines={1}>
+            {count} {count === 1 ? "product" : "products"}
+          </Text>
+          <View style={styles.arrow}>
+            <Icon name="arrowRight" size={13} color={palette.white} strokeWidth={2.4} />
+          </View>
+        </View>
       </View>
-    </Pressable>
+    </PressableScale>
   );
-}
+});
 
 function IndustryIcon({ name, color, size }: { name: IndustryIconName; color: string; size: number }) {
   const stroke = 1.7;
@@ -193,29 +152,33 @@ function IndustryIcon({ name, color, size }: { name: IndustryIconName; color: st
 
 const styles = StyleSheet.create({
   card: {
-    height: 290,
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: radius.lg,
+    padding: spacing.md - 2,
     overflow: "hidden",
     justifyContent: "space-between",
-  },
-  glyph: {
-    position: "absolute",
-    top: -18,
-    right: -28,
-    opacity: 0.28,
+    backgroundColor: palette.graphite800,
+    ...shadow.md,
   },
   badge: {
-    width: 42,
-    height: 42,
-    borderRadius: 11,
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 18,
+    backgroundColor: "rgba(11,12,14,0.45)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.25)",
   },
-  copy: {
-    gap: 4,
+  copy: { gap: spacing.xxs },
+  title: { ...type.subheading, color: palette.white },
+  meta: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
+  count: { ...type.caption, color: palette.steel300, flexShrink: 1 },
+  arrow: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: palette.orange500,
   },
-  title: { color: palette.white, fontWeight: "800", fontSize: 16 },
-  count: { color: palette.muted, fontSize: 12 },
 });

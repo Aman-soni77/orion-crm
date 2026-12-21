@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { useProduct } from "../api/catalogue";
+import { useTabBarInset } from "../navigation/FloatingTabBar";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { api, Product } from "../api/client";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Button, Field, Muted, Screen } from "../components/ui";
 import { colors, spacing } from "../theme";
@@ -38,7 +40,8 @@ function Choice({
 export function EnquiryFormScreen({ route, navigation }: Props) {
   const { user } = useAuth();
   const isCustomer = user?.role === "CUSTOMER_DEALER";
-  const [product, setProduct] = useState<Product | null>(null);
+  const { data: product } = useProduct(route.params.productId);
+  const tabBarInset = useTabBarInset();
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
@@ -54,10 +57,6 @@ export function EnquiryFormScreen({ route, navigation }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
-
-  useEffect(() => {
-    api<Product>(`/api/products/${route.params.productId}`).then(setProduct).catch(() => undefined);
-  }, [route.params.productId]);
 
   const diameters = useMemo(
     () => (product?.specRows ?? []).map((row) => String(row.diameterMm)),
@@ -121,7 +120,10 @@ export function EnquiryFormScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + spacing.lg }]}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.title}>Request a quotation</Text>
         <Muted>{route.params.productName}</Muted>
         {!isCustomer ? (

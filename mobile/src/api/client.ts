@@ -67,6 +67,23 @@ export interface Product {
   datasheets: { id: string; title: string; fileUrl: string }[];
 }
 
+/** The lightweight shape returned by `GET /api/products?view=card`. */
+export type ProductCard = Pick<
+  Product,
+  | "id"
+  | "sku"
+  | "name"
+  | "slug"
+  | "segment"
+  | "category"
+  | "construction"
+  | "diameterMm"
+  | "constructionCode"
+  | "diameterMinMm"
+  | "diameterMaxMm"
+  | "images"
+>;
+
 export interface ProductFilters {
   segments: string[];
   constructions: string[];

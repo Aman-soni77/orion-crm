@@ -8,10 +8,12 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://orion-backend-hohb.onrender.com"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "channel": "production"
     }
   },
   "submit": {

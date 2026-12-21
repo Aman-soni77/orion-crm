@@ -152,8 +152,12 @@ function MainTabs() {
         },
       }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: "Home" }} />
-      <Tab.Screen name="Products" component={CatalogueNavigator} options={{ title: "Products" }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: "Home", sceneStyle: { paddingBottom: 0 } }} />
+      <Tab.Screen
+        name="Products"
+        component={CatalogueNavigator}
+        options={{ title: "Products", sceneStyle: { paddingBottom: 0 } }}
+      />
       <Tab.Screen name="Enquiries" component={EnquiriesNavigator} options={{ title: "Enquiries" }} />
       {showWork ? <Tab.Screen name="Work" component={WorkNavigator} options={{ title: "Sales" }} /> : null}
       <Tab.Screen name="Account" component={AccountNavigator} options={{ title: "Account" }} />
