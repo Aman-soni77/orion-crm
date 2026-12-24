@@ -18,6 +18,7 @@ export type WorkStackParamList = {
 export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
+  ForgotPassword: undefined;
 };
 
 export type MainTabParamList = {
@@ -29,7 +30,7 @@ export type MainTabParamList = {
 };
 
 export type RootStackParamList = {
-  Main: undefined;
+  Main: NavigatorScreenParams<MainTabParamList> | undefined;
   Auth: undefined;
   CustomerList: undefined;
   CustomerDetail: { customerId: string };

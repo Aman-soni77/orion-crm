@@ -35,6 +35,9 @@ export function LoginScreen({ navigation }: Props) {
       <Muted>Sign in with your company account. Guests can browse the catalogue without an account.</Muted>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
+      <Pressable onPress={() => navigation.navigate("ForgotPassword")}>
+        <Text style={styles.forgot}>Forgot password?</Text>
+      </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button label="Sign in" onPress={() => void onSubmit()} loading={loading} />
       <Pressable onPress={() => navigation.navigate("Register")}>
@@ -49,5 +52,6 @@ const styles = StyleSheet.create({
   kicker: { color: colors.copper, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase", fontSize: 12 },
   title: { fontSize: 28, fontWeight: "700", color: colors.ink },
   error: { color: colors.danger },
+  forgot: { color: colors.copper, fontWeight: "700", alignSelf: "flex-end" },
   link: { color: colors.copper, fontWeight: "700", marginTop: 4 },
 });

@@ -19,6 +19,14 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
+async function loadSessionUser(fallback: SessionUser): Promise<SessionUser> {
+  try {
+    return await api<SessionUser & { permissions: string[] }>("/api/auth/me");
+  } catch {
+    return fallback;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ email, password }),
         });
         await saveSession(session.accessToken, session.refreshToken);
-        setUser(session.user);
+        setUser(await loadSessionUser(session.user));
         void registerPushToken();
       },
       async register(input) {
@@ -62,7 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify(input),
         });
         await saveSession(session.accessToken, session.refreshToken);
-        setUser(session.user);
+        setUser(await loadSessionUser(session.user));
         void registerPushToken();
       },
       async logout() {

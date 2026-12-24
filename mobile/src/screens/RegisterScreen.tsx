@@ -26,12 +26,48 @@ export function RegisterScreen({ navigation }: Props) {
   }
 
   async function onSubmit() {
+    const firstName = form.firstName.trim();
+    const lastName = form.lastName.trim();
+    const companyName = form.companyName.trim();
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+    const password = form.password;
+
+    if (!firstName) {
+      setError("First name is required");
+      return;
+    }
+    if (!lastName) {
+      setError("Last name is required");
+      return;
+    }
+    if (companyName.length < 2) {
+      setError("Company name must be at least 2 characters");
+      return;
+    }
+    if (!email.includes("@")) {
+      setError("Enter a valid email address");
+      return;
+    }
+    if (phone && phone.length < 6) {
+      setError("Phone must be at least 6 characters");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
       await register({
-        ...form,
-        phone: form.phone || undefined,
+        firstName,
+        lastName,
+        companyName,
+        email,
+        password,
+        phone: phone || undefined,
       });
       navigation.getParent()?.goBack();
     } catch (err) {
@@ -52,6 +88,7 @@ export function RegisterScreen({ navigation }: Props) {
         <Field label="Email" value={form.email} onChangeText={(value) => set("email", value)} autoCapitalize="none" keyboardType="email-address" />
         <Field label="Phone" value={form.phone} onChangeText={(value) => set("phone", value)} keyboardType="phone-pad" />
         <Field label="Password" value={form.password} onChangeText={(value) => set("password", value)} secureTextEntry />
+        <Muted>Password must be at least 8 characters.</Muted>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Button label="Create account" onPress={() => void onSubmit()} loading={loading} />
       </ScrollView>

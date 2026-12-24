@@ -13,8 +13,10 @@ import { ConstructionListScreen } from "../screens/ConstructionListScreen";
 import { ProductDetailScreen } from "../screens/ProductDetailScreen";
 import { EnquiryFormScreen } from "../screens/EnquiryFormScreen";
 import { AccountScreen } from "../screens/AccountScreen";
+import { accountScreenTitle } from "../screens/accountDashboard";
 import { LoginScreen } from "../screens/LoginScreen";
 import { RegisterScreen } from "../screens/RegisterScreen";
+import { ForgotPasswordScreen } from "../screens/ForgotPasswordScreen";
 import { WorkHubScreen } from "../screens/crm/WorkHubScreen";
 import { CustomerListScreen } from "../screens/crm/CustomerListScreen";
 import { CustomerDetailScreen } from "../screens/crm/CustomerDetailScreen";
@@ -103,9 +105,10 @@ function WorkNavigator() {
 }
 
 function AccountNavigator() {
+  const { user } = useAuth();
   return (
     <AccountStack.Navigator screenOptions={stackScreenOptions}>
-      <AccountStack.Screen name="Account" component={AccountScreen} options={{ title: "Account" }} />
+      <AccountStack.Screen name="Account" component={AccountScreen} options={{ title: accountScreenTitle(user) }} />
     </AccountStack.Navigator>
   );
 }
@@ -170,6 +173,7 @@ function AuthNavigator() {
     <AuthStack.Navigator screenOptions={stackScreenOptions}>
       <AuthStack.Screen name="Login" component={LoginScreen} options={{ title: "Sign in" }} />
       <AuthStack.Screen name="Register" component={RegisterScreen} options={{ title: "Register" }} />
+      <AuthStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: "Forgot password" }} />
     </AuthStack.Navigator>
   );
 }

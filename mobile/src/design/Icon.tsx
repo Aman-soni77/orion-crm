@@ -22,7 +22,8 @@ export type IconName =
   | "chart"
   | "check"
   | "clock"
-  | "layers";
+  | "layers"
+  | "settings";
 
 /** Line icons on a 24px grid, stroked so they stay crisp at any density. */
 export function Icon({
@@ -177,6 +178,13 @@ function renderGlyph(
         <>
           <Path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z" {...p} />
           <Path d="M3.5 12.5l8.5 4.5 8.5-4.5M3.5 16.5l8.5 4.5 8.5-4.5" {...p} />
+        </>
+      );
+    case "settings":
+      return (
+        <>
+          <Circle cx="12" cy="12" r="3" {...p} />
+          <Path d="M12 3.5v2.2M12 18.3v2.2M4.8 7.2l1.9 1.1M17.3 15.7l1.9 1.1M4.8 16.8l1.9-1.1M17.3 8.3l1.9-1.1" {...p} />
         </>
       );
   }

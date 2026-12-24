@@ -98,6 +98,14 @@ export interface EnquiryRecord {
   customer: { id: string; companyName: string } | null;
   guest: { name: string | null; company: string | null; phone: string | null; email: string | null } | null;
   lead: { id: string; leadNumber: string } | null;
+  products?: {
+    product: { id: string; sku: string; name: string; slug: string; segment: string } | null;
+    quantity: number | null;
+    unit: string | null;
+    notes: string | null;
+  }[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PerformanceReport {

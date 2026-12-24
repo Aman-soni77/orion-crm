@@ -31,6 +31,7 @@ export interface SessionUser {
   role: Role;
   phone: string | null;
   customerId: string | null;
+  customer?: { id: string; companyName: string; type: "CUSTOMER" | "DEALER" } | null;
 }
 
 export interface Product {
@@ -168,15 +169,44 @@ export async function apiUpload<T>(path: string, form: FormData, retry = true): 
 
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const fallback =
-      response.status === 401
-        ? "Session expired. Sign in again."
-        : response.status === 403
-          ? "You do not have permission to perform this action"
-          : "Request failed";
-    throw new ApiError(response.status, body.error ?? fallback);
+    throw new ApiError(response.status, requestErrorMessage(response.status, body));
   }
   return body as T;
+}
+
+function requestErrorMessage(status: number, body: { error?: string; details?: unknown }) {
+  const fallback =
+    status === 401
+      ? "Session expired. Sign in again."
+      : status === 403
+        ? "You do not have permission to perform this action"
+        : "Request failed";
+  const details = Array.isArray(body.details)
+    ? body.details
+        .map((item) => {
+          if (!item || typeof item !== "object") return null;
+          const path = "path" in item && typeof item.path === "string" ? item.path : "";
+          const message = "message" in item && typeof item.message === "string" ? item.message : "";
+          if (path === "password" && message.includes("at least 8")) return "Password must be at least 8 characters";
+          if (path === "email") return "Enter a valid email address";
+          if (path === "phone") return "Phone must be at least 6 characters";
+          if (path === "companyName") return "Company name must be at least 2 characters";
+          if (path === "firstName") return "First name is required";
+          if (path === "lastName") return "Last name is required";
+          return message || null;
+        })
+        .filter((item): item is string => Boolean(item))
+    : [];
+  if (details.length) return details.join(". ");
+  if (typeof body.details === "string") {
+    if (body.details.includes("Unique constraint failed") && body.details.includes("phone")) {
+      return "An account with this phone number already exists";
+    }
+    if (body.details.includes("Unique constraint failed") && body.details.includes("email")) {
+      return "An account with this email already exists";
+    }
+  }
+  return body.error ?? fallback;
 }
 
 export async function api<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
@@ -203,13 +233,7 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
 
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const fallback =
-      response.status === 401
-        ? "Session expired. Sign in again."
-        : response.status === 403
-          ? "You do not have permission to perform this action"
-          : "Request failed";
-    throw new ApiError(response.status, body.error ?? fallback);
+    throw new ApiError(response.status, requestErrorMessage(response.status, body));
   }
   return body as T;
 }

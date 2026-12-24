@@ -8,6 +8,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { Button, Muted, Screen } from "../../components/ui";
 import { colors, spacing } from "../../theme";
 import { RootStackParamList } from "../../navigation/types";
+import { orderActions } from "./orderActions";
 
 type Props = NativeStackScreenProps<RootStackParamList, "OrderDetail">;
 
@@ -60,11 +61,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
     );
   }
 
-  const sales =
-    user?.role === "SALES_EXECUTIVE" || user?.role === "SALES_HEAD" || user?.role === "SUPER_ADMIN" || user?.role === "REGIONAL_SALES_MANAGER";
-  const accounts = user?.role === "ACCOUNTS_TEAM" || user?.role === "SUPER_ADMIN";
-  const ops = user?.role === "OPERATIONS_TEAM" || user?.role === "SUPER_ADMIN";
-  const canInvoice = user?.role === "ACCOUNTS_TEAM" || user?.role === "DIRECTOR_MANAGEMENT" || user?.role === "SUPER_ADMIN";
+  const actions = orderActions(user?.role, order);
   const invoice = order.invoices[0];
 
   return (
@@ -117,22 +114,22 @@ export function OrderDetailScreen({ route, navigation }: Props) {
           </View>
         ))}
 
-        {sales || accounts || ops ? (
+        {actions.recordPurchaseOrder ? (
           <Button label="Record purchase order" onPress={() => navigation.navigate("PoUpload", { orderId: order.id })} />
         ) : null}
-        {accounts && order.poNumber && order.poDocumentUrl && !order.poVerifiedAt ? (
+        {actions.verifyPurchaseOrder ? (
           <Button label="Verify purchase order" loading={busy} onPress={() => void act(`/api/orders/${order.id}/verify-po`)} />
         ) : null}
-        {(sales || accounts || ops) && order.poVerifiedAt && order.status === "PO_VERIFIED" ? (
+        {actions.confirmOrder ? (
           <Button label="Confirm order" loading={busy} onPress={() => void act(`/api/orders/${order.id}/confirm`)} />
         ) : null}
-        {ops && (order.status === "CONFIRMED" || order.status === "IN_PRODUCTION") ? (
+        {actions.markReadyToDispatch ? (
           <Button label="Mark ready to dispatch" loading={busy} onPress={() => void act(`/api/orders/${order.id}/ready-to-dispatch`)} />
         ) : null}
-        {ops && order.status === "READY_TO_DISPATCH" ? (
+        {actions.recordDispatch ? (
           <Button label="Record dispatch" onPress={() => navigation.navigate("DispatchForm", { orderId: order.id })} />
         ) : null}
-        {ops && order.dispatchStatus === "DISPATCHED" ? (
+        {actions.markInTransit ? (
           <Button
             label="Mark in transit"
             variant="secondary"
@@ -140,7 +137,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
             onPress={() => void act(`/api/orders/${order.id}/delivery`, { deliveryStatus: "IN_TRANSIT" }, "PATCH")}
           />
         ) : null}
-        {ops && (order.dispatchStatus === "IN_TRANSIT" || order.dispatchStatus === "DISPATCHED") ? (
+        {actions.markDelivered ? (
           <Button
             label="Mark delivered"
             variant="secondary"
@@ -148,7 +145,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
             onPress={() => void act(`/api/orders/${order.id}/delivery`, { deliveryStatus: "DELIVERED" }, "PATCH")}
           />
         ) : null}
-        {canInvoice && !invoice ? (
+        {actions.generateInvoice ? (
           <Button
             label="Generate invoice"
             loading={busy}
